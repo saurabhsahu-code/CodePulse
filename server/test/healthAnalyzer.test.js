@@ -270,3 +270,21 @@ test("prioritizes truncated file trees even when completeness is missing", () =>
     );
 });
 
+test("generates evidence-based recommendations strictly for detected conditions", () => {
+    const healthy = analyzeRepositoryHealth(createMetadata(), createTree());
+    assert.deepEqual(healthy.recommendations, []);
+
+    const issuesResult = analyzeRepositoryHealth(
+        createMetadata({ pushedAt: getPushDate(120), hasIssues: false }),
+        createTree({ hasReadme: false, truncated: true, completeness: "incomplete" }),
+        { anomalies: { status: "completed", anomalyCount: 2, explanation: "2 unusually large files detected." } }
+    );
+
+    const ids = issuesResult.recommendations.map((rec) => rec.id);
+    assert.ok(ids.includes("add-readme"));
+    assert.ok(ids.includes("stale-maintenance"));
+    assert.ok(ids.includes("enable-issue-tracking"));
+    assert.ok(ids.includes("truncated-file-tree"));
+    assert.ok(ids.includes("review-file-size-anomalies"));
+});
+

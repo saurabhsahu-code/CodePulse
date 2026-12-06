@@ -3,7 +3,7 @@ import { getRepositoryDetails } from "../services/githubService.js";
 
 export const validateRepository = async (req, res) => {
   try {
-    const { repositoryUrl } = req.body;
+    const repositoryUrl = req.body?.repositoryUrl;
 
     // Step 1: Validate URL structure.
     const validation = validateGitHubUrl(repositoryUrl);

@@ -165,46 +165,63 @@ export const getBlobContent = async (
 
 // Feature 3.1: Retrieve repository metadata.
 export const getRepositoryDetails = async (owner, repository) => {
-  const response = await fetch(
-    `${GITHUB_API}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repository)}`,
-    {
-      method: "GET",
-      headers: getGitHubHeaders(),
-      signal: AbortSignal.timeout(10000),
+  try {
+    const response = await fetch(
+      `${GITHUB_API}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repository)}`,
+      {
+        method: "GET",
+        headers: getGitHubHeaders(),
+        signal: AbortSignal.timeout(10000),
+      }
+    );
+
+    const result = await handleGitHubResponse(response);
+
+    if (!result.success) {
+      return result;
     }
-  );
 
-  const result = await handleGitHubResponse(response);
+    const data = result.data;
 
-  if (!result.success) {
-    return result;
+    return {
+      success: true,
+      data: {
+        id: data.id,
+        name: data.name,
+        fullName: data.full_name,
+        owner: data.owner.login,
+        description: data.description,
+        url: data.html_url,
+        isPublic: !data.private,
+        stars: data.stargazers_count,
+        forks: data.forks_count,
+        openIssues: data.open_issues_count,
+        defaultBranch: data.default_branch,
+        createdAt: data.created_at,
+        updatedAt: data.updated_at,
+        pushedAt: data.pushed_at,
+        archived: data.archived,
+        disabled: data.disabled,
+        hasIssues: data.has_issues,
+        language: data.language,
+      },
+    };
+  } catch (error) {
+    if (error.name === "TimeoutError" || error.name === "AbortError") {
+      return {
+        success: false,
+        statusCode: 504,
+        timedOut: true,
+        message: "GitHub request timed out. Please try again.",
+      };
+    }
+
+    return {
+      success: false,
+      statusCode: 502,
+      message: "Network error communicating with GitHub.",
+    };
   }
-
-  const data = result.data;
-
-  return {
-    success: true,
-    data: {
-      id: data.id,
-      name: data.name,
-      fullName: data.full_name,
-      owner: data.owner.login,
-      description: data.description,
-      url: data.html_url,
-      isPublic: !data.private,
-      stars: data.stargazers_count,
-      forks: data.forks_count,
-      openIssues: data.open_issues_count,
-      defaultBranch: data.default_branch,
-      createdAt: data.created_at,
-      updatedAt: data.updated_at,
-      pushedAt: data.pushed_at,
-      archived: data.archived,
-      disabled: data.disabled,
-      hasIssues: data.has_issues,
-      language: data.language,
-    },
-  };
 };
 
 // Feature 3.2: Retrieve the repository file tree.
@@ -213,28 +230,45 @@ export const getRepositoryTree = async (
   repository,
   defaultBranch
 ) => {
-  const response = await fetch(
-    `${GITHUB_API}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repository)}/git/trees/${encodeURIComponent(defaultBranch)}?recursive=1`,
-    {
-      method: "GET",
-      headers: getGitHubHeaders(),
-      signal: AbortSignal.timeout(20000),
+  try {
+    const response = await fetch(
+      `${GITHUB_API}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repository)}/git/trees/${encodeURIComponent(defaultBranch)}?recursive=1`,
+      {
+        method: "GET",
+        headers: getGitHubHeaders(),
+        signal: AbortSignal.timeout(20000),
+      }
+    );
+
+    const result = await handleGitHubResponse(response);
+
+    if (!result.success) {
+      return result;
     }
-  );
 
-  const result = await handleGitHubResponse(response);
+    return {
+      success: true,
+      data: {
+        tree: Array.isArray(result.data?.tree) ? result.data.tree : [],
+        truncated: Boolean(result.data?.truncated),
+      },
+    };
+  } catch (error) {
+    if (error.name === "TimeoutError" || error.name === "AbortError") {
+      return {
+        success: false,
+        statusCode: 504,
+        timedOut: true,
+        message: "GitHub file-tree request timed out. Please try again.",
+      };
+    }
 
-  if (!result.success) {
-    return result;
+    return {
+      success: false,
+      statusCode: 502,
+      message: "Network error retrieving repository file tree from GitHub.",
+    };
   }
-
-  return {
-    success: true,
-    data: {
-      tree: result.data.tree,
-      truncated: result.data.truncated,
-    },
-  };
 };
 
 
@@ -252,16 +286,29 @@ export const getRepositoryCommits = async (
   let isComplete = false;
 
   for (let page = 1; page <= MAX_COMMIT_PAGES; page++) {
-    const response = await fetch(
-      `${GITHUB_API}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repository)}/commits?since=${encodeURIComponent(since)}&per_page=${COMMITS_PER_PAGE}&page=${page}`,
-      {
-        method: "GET",
-        headers: getGitHubHeaders(),
-        signal: AbortSignal.timeout(15000),
-      }
-    );
+    let result;
+    try {
+      const response = await fetch(
+        `${GITHUB_API}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repository)}/commits?since=${encodeURIComponent(since)}&per_page=${COMMITS_PER_PAGE}&page=${page}`,
+        {
+          method: "GET",
+          headers: getGitHubHeaders(),
+          signal: AbortSignal.timeout(15000),
+        }
+      );
 
-    const result = await handleGitHubResponse(response);
+      result = await handleGitHubResponse(response);
+    } catch (error) {
+      const isTimeout =
+        error.name === "TimeoutError" || error.name === "AbortError";
+      result = {
+        success: false,
+        statusCode: isTimeout ? 504 : 502,
+        message: isTimeout
+          ? "GitHub commit request timed out."
+          : "Network error retrieving commits from GitHub.",
+      };
+    }
 
     if (!result.success) {
       // Return the error if the first page fails.

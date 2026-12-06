@@ -66,16 +66,28 @@ const analyzeLanguageGroup = (language, files) => {
 
   const anomalies = files
     .filter((file) => Math.log1p(file.size) > upperFence)
-    .map((file) => ({
-      path: file.path,
-      size: file.size,
-      formattedSize: formatBytes(file.size),
-      language,
-      threshold: Number(threshold.toFixed(2)),
-      formattedThreshold: formatBytes(threshold),
-      explanation:
-        `This ${language} file is larger than the language-specific upper IQR threshold of ${formatBytes(threshold)}.`,
-    }));
+    .map((file) => {
+      const ratio =
+        threshold > 0 ? Number((file.size / threshold).toFixed(2)) : null;
+      const severity =
+        ratio !== null && ratio >= 2 ? "high" : "moderate";
+
+      return {
+        path: file.path,
+        size: file.size,
+        formattedSize: formatBytes(file.size),
+        language,
+        threshold: Number(threshold.toFixed(2)),
+        formattedThreshold: formatBytes(threshold),
+        thresholdRatio: ratio,
+        severity,
+        category: "statistical_outlier",
+        explanation:
+          `This ${language} file is larger than the language-specific upper IQR threshold of ${formatBytes(threshold)}.`,
+        recommendation:
+          "Inspect whether this file combines multiple responsibilities, contains generated/embedded data, or can be split into smaller modules.",
+      };
+    });
 
   return {
     language,
@@ -92,7 +104,7 @@ const analyzeLanguageGroup = (language, files) => {
   };
 };
 
-export const analyzeFileSizeAnomalies = (sourceFileSizes) => {
+export const analyzeFileSizeAnomalies = (sourceFileSizes, options = {}) => {
   const validFiles = Array.isArray(sourceFileSizes)
     ? sourceFileSizes.filter(
         (file) =>
@@ -107,6 +119,7 @@ export const analyzeFileSizeAnomalies = (sourceFileSizes) => {
   const groups = groupFilesByLanguage(validFiles);
   const thresholdsByLanguage = {};
   const anomalies = [];
+  const skippedLanguages = [];
 
   let analyzedGroups = 0;
   let skippedGroups = 0;
@@ -114,6 +127,11 @@ export const analyzeFileSizeAnomalies = (sourceFileSizes) => {
   for (const [language, files] of Object.entries(groups)) {
     if (files.length < MINIMUM_GROUP_SIZE) {
       skippedGroups++;
+      skippedLanguages.push({
+        language,
+        sampleSize: files.length,
+        reason: `Skipped statistical analysis because fewer than ${MINIMUM_GROUP_SIZE} valid source files were present.`,
+      });
       continue;
     }
 
@@ -130,6 +148,10 @@ export const analyzeFileSizeAnomalies = (sourceFileSizes) => {
     anomalies.push(...result.anomalies);
   }
 
+  const truncationNote = options.treeTruncated
+    ? " Note: the repository file tree was truncated by GitHub, so only discovered files were analyzed."
+    : "";
+
   // Do not claim that no anomalies exist when no group
   // had enough data for statistical analysis.
   if (analyzedGroups === 0) {
@@ -140,11 +162,12 @@ export const analyzeFileSizeAnomalies = (sourceFileSizes) => {
       minimumGroupSize: MINIMUM_GROUP_SIZE,
       analyzedGroups: 0,
       skippedGroups,
+      skippedLanguages,
       thresholdsByLanguage: {},
       anomalies: [],
       anomalyCount: 0,
       explanation:
-        `No language group contained at least ${MINIMUM_GROUP_SIZE} valid source files. More data is required for reliable anomaly detection.`,
+        `No language group contained at least ${MINIMUM_GROUP_SIZE} valid source files. More data is required for reliable anomaly detection.${truncationNote}`,
     };
   }
 
@@ -155,12 +178,14 @@ export const analyzeFileSizeAnomalies = (sourceFileSizes) => {
     minimumGroupSize: MINIMUM_GROUP_SIZE,
     analyzedGroups,
     skippedGroups,
+    skippedLanguages,
     thresholdsByLanguage,
     anomalies,
     anomalyCount: anomalies.length,
     explanation:
-      anomalies.length > 0
+      (anomalies.length > 0
         ? `${anomalies.length} unusually large source file(s) detected across ${analyzedGroups} language group(s).`
-        : `No unusually large source files were detected across ${analyzedGroups} analyzed language group(s).`,
+        : `No unusually large source files were detected across ${analyzedGroups} analyzed language group(s).`) +
+      truncationNote,
   };
 };

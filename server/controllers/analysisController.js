@@ -54,10 +54,25 @@ export const createUnavailableMetrics = (eligibleSourceFiles, explanation) => ({
     explanation || "Source-code metrics analysis was unavailable.",
 });
 
+export const createUnavailableAnomalies = (explanation) => ({
+  status: "unavailable",
+  method: "Language-specific Log-transformed IQR",
+  sampleSize: 0,
+  minimumGroupSize: 8,
+  analyzedGroups: 0,
+  skippedGroups: 0,
+  skippedLanguages: [],
+  thresholdsByLanguage: {},
+  anomalies: [],
+  anomalyCount: 0,
+  explanation:
+    explanation || "Anomaly detection could not be completed.",
+});
+
 export const analyzeRepository = async (req, res, options = {}) => {
   try {
     // Step 1: Validate repository URL.
-    const validation = validateGitHubUrl(req.body.repositoryUrl);
+    const validation = validateGitHubUrl(req.body?.repositoryUrl);
 
     if (!validation.valid) {
       return res.status(400).json({
@@ -122,10 +137,18 @@ export const analyzeRepository = async (req, res, options = {}) => {
     // Step 4: Analyze the retrieved file tree.
     const analysis = analyzeFileTree(treeResult.data.tree);
 
-    // Step 5: Run file-size anomaly detection.
-    const anomalies = analyzeFileSizeAnomalies(
-      analysis.sourceFileSizes
-    );
+    // Step 5: Run file-size anomaly detection (isolated so failures never break core analysis).
+    let anomalies;
+    try {
+      anomalies = analyzeFileSizeAnomalies(analysis.sourceFileSizes, {
+        treeTruncated: Boolean(treeResult.data.truncated),
+      });
+    } catch (anomalyError) {
+      console.error("Anomaly analysis error:", anomalyError);
+      anomalies = createUnavailableAnomalies(
+        "File-size anomaly detection encountered an unexpected internal error."
+      );
+    }
 
     // Keep eligible source files for metrics collection before deleting internal property.
     const eligibleSourceFiles = analysis.sourceFileSizes;
@@ -143,10 +166,7 @@ export const analyzeRepository = async (req, res, options = {}) => {
         : "complete",
     };
 
-    // Step 7: Calculate repository health indicators.
-    const health = analyzeRepositoryHealth(metadata, tree);
-
-    // Step 8: Retrieve and analyze advanced source-code metrics.
+    // Step 7: Retrieve and analyze advanced source-code metrics.
     // Isolate metrics collection so an unexpected failure never breaks core analysis.
     const collectMetrics =
       options?.collectMetrics ||
@@ -177,6 +197,12 @@ export const analyzeRepository = async (req, res, options = {}) => {
         "Source-code metrics analysis encountered an unexpected internal error."
       );
     }
+
+    // Step 8: Calculate repository health indicators and evidence-based recommendations.
+    const health = analyzeRepositoryHealth(metadata, tree, {
+      anomalies,
+      metrics,
+    });
 
     // Step 9: Return structured analysis results.
     return res.status(200).json({
