@@ -234,7 +234,7 @@ function App() {
   };
 
   return (
-    <div className="flex min-h-screen bg-slate-50">
+    <div className="flex min-h-screen bg-[#f5f7fb] text-slate-900">
       <Sidebar
         currentPath={currentPath}
         onNavigate={navigate}
@@ -243,28 +243,33 @@ function App() {
         onCloseMobile={() => setIsMobileMenuOpen(false)}
       />
 
-      <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">
-        <Header
-          title={route ? route.title : "Page Not Found"}
-          subtitle={
-            route
-              ? route.subtitle
-              : "The requested CodePulse view could not be found."
-          }
-          backendStatus={backendStatus}
-          backendError={backendError}
-          onRetryHealth={verifyBackend}
-          onOpenMobileMenu={() => setIsMobileMenuOpen(true)}
-          analyzedRepoName={analysis?.metadata?.fullName || ""}
-          onReanalyze={
-            analysis && repositoryUrl
-              ? () => runAnalysis(repositoryUrl)
-              : null
-          }
-          loading={loading}
-        />
+      <main className="min-w-0 flex-1 px-4 py-5 sm:px-6 sm:py-6 lg:px-8 lg:py-7">
+        <div className="mx-auto max-w-7xl">
+          <Header
+            title={route ? route.title : "Page Not Found"}
+            subtitle={
+              route
+                ? route.subtitle
+                : "The requested CodePulse view could not be found."
+            }
+            section={route ? route.section : undefined}
+            backendStatus={backendStatus}
+            backendError={backendError}
+            onRetryHealth={verifyBackend}
+            onOpenMobileMenu={() => setIsMobileMenuOpen(true)}
+            analyzedRepoName={analysis?.metadata?.fullName || ""}
+            onReanalyze={
+              analysis && repositoryUrl
+                ? () => runAnalysis(repositoryUrl)
+                : null
+            }
+            loading={loading}
+          />
 
-        {renderPage()}
+          <div key={isNotFound ? "not-found" : currentPath} className="cp-page-enter">
+            {renderPage()}
+          </div>
+        </div>
       </main>
     </div>
   );

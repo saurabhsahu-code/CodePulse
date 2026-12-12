@@ -1,10 +1,22 @@
-
 @import "tailwindcss";
 
 :root {
-  font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
-  color: #172033;
-  background: #f8fafc;
+  --cp-primary: #2563eb;
+  --cp-indigo: #4f46e5;
+  --cp-cyan: #0ea5e9;
+  --cp-success: #059669;
+  --cp-warning: #d97706;
+  --cp-danger: #dc2626;
+  --cp-bg: #f5f7fb;
+  --cp-surface: #ffffff;
+  --cp-text: #111827;
+  --cp-text-muted: #64748b;
+  --cp-border: #e2e8f0;
+
+  font-family: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  color: var(--cp-text);
+  background-color: var(--cp-bg);
 
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -15,10 +27,14 @@
 body {
   min-width: 320px;
   min-height: 100vh;
+  background-color: var(--cp-bg);
+  color: var(--cp-text);
+  overflow-x: hidden;
 }
 
 button,
-input {
+input,
+select {
   font: inherit;
 }
 
@@ -34,4 +50,95 @@ a {
 #root {
   min-height: 100vh;
   width: 100%;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle SaaS page entrance */
+@keyframes cpPageEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes cpBarRise {
+  from {
+    transform: scaleY(0.15);
+    opacity: 0.4;
+  }
+  to {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+@keyframes cpShimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.cp-page-enter {
+  animation: cpPageEnter 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.cp-bar-enter {
+  transform-origin: bottom;
+  animation: cpBarRise 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.cp-skeleton {
+  background: linear-gradient(
+    90deg,
+    #eef2f7 0%,
+    #f8fafc 50%,
+    #eef2f7 100%
+  );
+  background-size: 200% 100%;
+  animation: cpShimmer 1.5s ease-in-out infinite;
+}
+
+/* Subtle hero dot-grid background */
+.cp-hero-grid {
+  background-image: radial-gradient(rgba(37, 99, 235, 0.1) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+/* Interactive card polish */
+.cp-card-interactive {
+  transition:
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 180ms ease;
+}
+
+.cp-card-interactive:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 8px 20px -6px rgba(15, 23, 42, 0.08),
+    0 2px 6px -2px rgba(37, 99, 235, 0.06);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cp-page-enter,
+  .cp-bar-enter,
+  .cp-skeleton {
+    animation: none !important;
+  }
+
+  .cp-card-interactive,
+  .cp-card-interactive:hover {
+    transform: none !important;
+    transition: none !important;
+  }
 }
